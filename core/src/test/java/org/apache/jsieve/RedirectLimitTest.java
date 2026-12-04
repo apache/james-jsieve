@@ -84,6 +84,55 @@ public class RedirectLimitTest {
     }
 
     @Test
+    public void spellingsOfOneMailboxShouldBeRedirectedToOnce() throws Exception {
+        SieveMailAdapter mail = (SieveMailAdapter) JUnitUtils.createMail();
+
+        factoryWithMaxRedirects(1).interpret(mail, script(
+            "redirect \"alice@example.org\";"
+            + " redirect \"<alice@example.org>\";"
+            + " redirect \"Alice <alice@example.org>\";"
+            + " redirect \"\\\"alice\\\"@example.org\";"));
+
+        assertThat(mail.getActions()).singleElement().isInstanceOf(ActionRedirect.class);
+    }
+
+    @Test
+    public void quotedPairsShouldBeComparedByTheirContent() throws Exception {
+        SieveMailAdapter mail = (SieveMailAdapter) JUnitUtils.createMail();
+
+        factoryWithMaxRedirects(1).interpret(mail, script(
+            "redirect \"\\\"dav\\\\e\\\"@\u0130x.example\";"
+            + " redirect \"dave@\u0130x.example\";"));
+
+        assertThat(mail.getActions()).singleElement().isInstanceOf(ActionRedirect.class);
+        assertThat(((ActionRedirect) mail.getActions().get(0)).getAddress()).isEqualTo("dave@\u0130x.example");
+    }
+
+    @Test
+    public void theRedirectShouldNameTheBareAddrSpec() throws Exception {
+        SieveMailAdapter mail = (SieveMailAdapter) JUnitUtils.createMail();
+
+        factoryWithMaxRedirects(3).interpret(mail, script(
+            "redirect \"Alice <alice@example.org>\";"
+            + " redirect \"<\\\"bob smith\\\"@example.org>\";"
+            + " redirect \"\\\"a\\\\\\\"b\\\"@[192.0.2.1]\";"));
+
+        assertThat(mail.getActions())
+            .map(action -> ((ActionRedirect) action).getAddress())
+            .containsExactly("alice@example.org", "\"bob smith\"@example.org", "\"a\\\"b\"@[192.0.2.1]");
+    }
+
+    @Test
+    public void onlyTheAsciiLettersOfTheDomainShouldBeCaseFolded() throws Exception {
+        SieveMailAdapter mail = (SieveMailAdapter) JUnitUtils.createMail();
+
+        factoryWithMaxRedirects(2).interpret(mail,
+            script("redirect \"alice@\u212Aexample.org\"; redirect \"alice@kexample.org\";"));
+
+        assertThat(mail.getActions()).hasSize(2).allMatch(ActionRedirect.class::isInstance);
+    }
+
+    @Test
     public void localPartsDifferingByCaseShouldBeDistinctAddresses() throws Exception {
         SieveMailAdapter mail = (SieveMailAdapter) JUnitUtils.createMail();
 

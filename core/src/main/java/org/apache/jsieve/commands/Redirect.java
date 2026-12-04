@@ -27,6 +27,8 @@ import org.apache.jsieve.StringListArgument;
 import org.apache.jsieve.exception.SieveException;
 import org.apache.jsieve.mail.ActionRedirect;
 import org.apache.jsieve.mail.MailAdapter;
+import org.apache.jsieve.parser.address.SieveAddress;
+import org.apache.jsieve.parser.generated.address.ParseException;
 
 /**
  * Class Redirect implements the Redirect Command as defined in RFC 3028,
@@ -82,6 +84,16 @@ public class Redirect extends AbstractActionCommand {
     protected void validateArguments(Arguments arguments, SieveContext context)
             throws SieveException {
         validateSingleStringArguments(arguments, context);
+        final String recipient = ((StringListArgument) arguments
+                .getArgumentList().get(0)).getList().get(0);
+        try {
+            SieveAddress.parse(recipient);
+        } catch (ParseException e) {
+            // RFC 5228 section 2.4.2.3: implementations MUST ensure that the
+            // addresses are syntactically valid
+            throw context.getCoordinate().syntaxException(
+                    "Expecting an address to redirect to: " + e.getMessage());
+        }
     }
 
 }

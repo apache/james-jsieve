@@ -49,6 +49,11 @@ public final class SieveAddress {
     /** RFC 5321 section 4.1.3: "[" 1*dcontent "]" */
     private static final Pattern ADDRESS_LITERAL = Pattern.compile("\\[[\\x21-\\x5A\\x5E-\\x7E]+\\]");
 
+    /** RFC 5322 dot-atom-text, with UTF8-non-ascii (RFC 6532 section 3.2) */
+    private static final Pattern DOT_ATOM = Pattern.compile(
+            "[\\p{Alnum}!#$%&'*+\\-/=?^_`{|}~\\x{80}-\\x{10FFFF}]+"
+            + "(\\.[\\p{Alnum}!#$%&'*+\\-/=?^_`{|}~\\x{80}-\\x{10FFFF}]+)*");
+
     /**
      * Parses an address.
      *
@@ -192,5 +197,44 @@ public final class SieveAddress {
      */
     public String getDomain() {
         return domain;
+    }
+
+    /**
+     * @return the addr-spec, its local part quoted only when it is not a
+     *         dot-atom, not null
+     */
+    public String getAddrSpec() {
+        return quotedLocalPart() + "@" + domain;
+    }
+
+    /**
+     * Identifies the mailbox: the local part is compared by its content and
+     * the domain without regard to the case of its ASCII letters (RFC 5321
+     * section 2.4).
+     *
+     * @return the same key for every spelling of the mailbox, not null
+     */
+    public String getMailboxKey() {
+        final StringBuilder key = new StringBuilder(quotedLocalPart()).append('@');
+        for (int i = 0; i < domain.length(); i++) {
+            final char c = domain.charAt(i);
+            key.append(c >= 'A' && c <= 'Z' ? (char) (c + ('a' - 'A')) : c);
+        }
+        return key.toString();
+    }
+
+    private String quotedLocalPart() {
+        if (DOT_ATOM.matcher(localPart).matches()) {
+            return localPart;
+        }
+        final StringBuilder quoted = new StringBuilder(localPart.length() + 2).append('"');
+        for (int i = 0; i < localPart.length(); i++) {
+            final char c = localPart.charAt(i);
+            if (c == '"' || c == '\\') {
+                quoted.append('\\');
+            }
+            quoted.append(c);
+        }
+        return quoted.append('"').toString();
     }
 }

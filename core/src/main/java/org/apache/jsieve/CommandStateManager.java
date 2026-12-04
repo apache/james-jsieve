@@ -20,8 +20,9 @@
 package org.apache.jsieve;
 
 import java.util.HashSet;
-import java.util.Locale;
 import java.util.Set;
+
+import org.apache.jsieve.parser.address.SieveAddress;
 
 /**
  * Thread singleton class CommandStateManager records the state of a Sieve
@@ -171,18 +172,14 @@ public class CommandStateManager {
     }
 
     /**
-     * Records a redirect to the address. Addresses differing only by the case
-     * of their domain are the same: the local part is case-sensitive (RFC
-     * 5321 section 2.4).
+     * Records a redirect to the mailbox.
      *
      * @param address not null
-     * @return false when the evaluation already redirected to the address
+     * @return false when the evaluation already redirected to the mailbox,
+     *         whatever its spelling
      */
-    public boolean addRedirect(String address) {
-        final int at = address.lastIndexOf('@');
-        final String key = at < 0 ? address
-                : address.substring(0, at) + address.substring(at).toLowerCase(Locale.ROOT);
-        return redirectAddresses.add(key);
+    public boolean addRedirect(SieveAddress address) {
+        return redirectAddresses.add(address.getMailboxKey());
     }
 
     /**

@@ -20,6 +20,69 @@ Licensing and legal issues
 For legal and licensing issues, please look in the legal section of
 the documentation or read the LICENSE and NOTICE files.
 
+Version 0.9
+-----------
+
+Changes
+---------
+
+Hardening:
+ - Bound the work of an evaluation: a comparison budget (SieveFactory,
+   ConfigurationManager, default 10^10) charges comparisons, glob matching,
+   header lookups, address parsing and body searches; once exhausted the
+   evaluation fails with a SieveException
+ - Bound the number of redirects of an evaluation (default 32); redirect
+   targets are deduplicated by mailbox, and a redirect argument must be a
+   single address
+ - A script nested too deep, a lexical error or a NUL character in a string
+   or comment is now rejected with a ParseException
+ - NumberArgument: numbers above 2^31 - 1 and K/M/G quantifiers no longer
+   overflow or throw
+ - Glob matching walks values by code point and no longer splits surrogate
+   pairs; the legacy regexp based matcher is removed
+ - Performance: the executable tree of a script is built once, implementation
+   classes are resolved once, header values are decoded once per evaluation,
+   case folding and numeric comparisons no longer copy or parse values
+
+Parsing and validation (RFC 5228 compliance):
+ - Commands, tests and their arguments are checked at parse time: unknown or
+   duplicated tags, unexpected arguments, misplaced elsif/else, missing test
+   lists, extensions or comparators used without their require
+ - Tags and number quantifiers are case-insensitive; command, test, comparator
+   and capability names are matched exactly with Locale.ROOT
+ - Sieve grammar: backslash escapes in quoted strings, multi-line literals and
+   Java unicode escapes are read as RFC 5228 specifies
+ - Comparators: a match type the comparator cannot use is rejected; an empty
+   i;ascii-numeric value is positive infinity
+
+Fixes:
+ - Address, Envelope: :domain case handled by the comparator, quoted local
+   parts compared on their content, malformed address headers match no part
+ - Envelope: addresses read as RFC 5321 mailboxes (last @, angle brackets and
+   source route dropped), unknown envelope parts rejected at parse
+ - Header: name lookup ignores only the ASCII case; an absent header does not
+   contain the empty key
+ - Body: every match type and comparator supported (:is by default), tagged
+   arguments accepted in any order
+ - Vacation: :mime is a flag, tags after the reason are rejected,
+   ActionVacation#equals fixed
+ - AddressListParser: non-ASCII atoms, characters above U+00FF, dots in
+   display names, nested comment depth kept per parser
+ - XmlOut / ToSieve: round-trips of special characters, string lists and test
+   arguments fixed
+ - ScriptCheckMailAdapter: several header decoding and lookup fixes
+
+API changes:
+ - MailAdapter: new default methods getHeaderIgnoresCase(), getBodyText(),
+   getBodyRaw() and getBodyContent(List) — existing adapters keep compiling
+ - SieveFactory / ConfigurationManager: new constructors and settings for the
+   comparison budget and the maximum number of redirects
+
+Changes:
+ - JDK 11 as a target JDK
+ - Documentation migrated to Antora
+ - Dependency upgrades: mime4j 0.8.16, guava 33.7.1-jre, logback 1.4.12
+
 Version 0.8
 -----------
 

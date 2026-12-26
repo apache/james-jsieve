@@ -43,16 +43,12 @@ import org.apache.jsieve.parser.generated.address.Token;
  */
 public final class SieveAddress {
 
-    /** Words separated by single dots, a word standing for any run of non-dots */
-    private static final Pattern DOTTED_WORDS = Pattern.compile("[^.]+(\\.[^.]+)*");
-
     /** RFC 5321 section 4.1.3: "[" 1*dcontent "]" */
     private static final Pattern ADDRESS_LITERAL = Pattern.compile("\\[[\\x21-\\x5A\\x5E-\\x7E]+\\]");
 
-    /** RFC 5322 dot-atom-text, with UTF8-non-ascii (RFC 6532 section 3.2) */
-    private static final Pattern DOT_ATOM = Pattern.compile(
-            "[\\p{Alnum}!#$%&'*+\\-/=?^_`{|}~\\x{80}-\\x{10FFFF}]+"
-            + "(\\.[\\p{Alnum}!#$%&'*+\\-/=?^_`{|}~\\x{80}-\\x{10FFFF}]+)*");
+    /** RFC 5322 atext, with UTF8-non-ascii (RFC 6532 section 3.2), and the dot */
+    private static final Pattern ATEXT_OR_DOT = Pattern.compile(
+            "[\\p{Alnum}!#$%&'*+\\-/=?^_`{|}~\\x{80}-\\x{10FFFF}.]+");
 
     /**
      * Parses an address.
@@ -121,7 +117,7 @@ public final class SieveAddress {
             }
             token = token.next;
         }
-        if (!DOTTED_WORDS.matcher(structure).matches()) {
+        if (!isDottedWords(structure)) {
             throw new ParseException("The words of a local part are separated by single dots");
         }
         checkCharacters(content);
@@ -149,11 +145,33 @@ public final class SieveAddress {
             }
             token = token.next;
         }
-        if (!DOTTED_WORDS.matcher(content).matches()) {
+        if (!isDottedWords(content)) {
             throw new ParseException("The labels of a domain are separated by single dots");
         }
         checkCharacters(content);
         return content.toString();
+    }
+
+    /**
+     * Whether the value is words separated by single dots, a word standing for
+     * any run of non-dots. Not a regular expression: a repeated group recurses
+     * once per dot, and overflows the stack on a long value.
+     */
+    private static boolean isDottedWords(CharSequence value) {
+        boolean inWord = false;
+        for (int i = 0; i < value.length(); i++) {
+            final boolean dot = value.charAt(i) == '.';
+            if (dot && !inWord) {
+                return false;
+            }
+            inWord = !dot;
+        }
+        return inWord;
+    }
+
+    /** RFC 5322 dot-atom-text, with UTF8-non-ascii */
+    private static boolean isDotAtom(String value) {
+        return isDottedWords(value) && ATEXT_OR_DOT.matcher(value).matches();
     }
 
     /**
@@ -224,7 +242,7 @@ public final class SieveAddress {
     }
 
     private String quotedLocalPart() {
-        if (DOT_ATOM.matcher(localPart).matches()) {
+        if (isDotAtom(localPart)) {
             return localPart;
         }
         final StringBuilder quoted = new StringBuilder(localPart.length() + 2).append('"');

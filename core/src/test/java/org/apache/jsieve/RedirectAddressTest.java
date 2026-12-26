@@ -106,6 +106,47 @@ public class RedirectAddressTest {
         }
     }
 
+    @Test
+    public void addressesWithManyDotsShouldBeAccepted() throws Exception {
+        String dotted = "a" + ".a".repeat(100_000);
+        for (String address : new String[] {
+                dotted + "@example.org",
+                "alice@" + dotted,
+                "\"" + dotted + "\"@example.org"}) {
+            SieveMailAdapter mail = (SieveMailAdapter) JUnitUtils.createMail();
+
+            new ConfigurationManager().build().interpret(mail, script(redirect(address)));
+
+            assertThat(mail.getActions()).singleElement().isInstanceOf(ActionRedirect.class);
+        }
+    }
+
+    @Test
+    public void malformedAddressesWithManyDotsShouldBeRejected() {
+        String dotted = "a" + ".a".repeat(100_000);
+        for (String malformed : new String[] {dotted + ".", "." + dotted, dotted + ".." + dotted}) {
+            assertRejected(malformed + "@example.org");
+            assertRejected("alice@" + malformed);
+        }
+    }
+
+    @Test
+    public void onlyALocalPartThatIsNotADotAtomShouldBeQuoted() throws Exception {
+        assertThat(SieveAddress.parse("\"alice.liddell\"@example.org").getAddrSpec())
+            .isEqualTo("alice.liddell@example.org");
+        assertThat(SieveAddress.parse("\"d\u00e9d\u00e9.\ud83d\ude00\"@example.org").getAddrSpec())
+            .isEqualTo("d\u00e9d\u00e9.\ud83d\ude00@example.org");
+        for (String quoted : new String[] {
+                "\"\"@example.org",
+                "\".alice\"@example.org",
+                "\"alice.\"@example.org",
+                "\"alice..liddell\"@example.org",
+                "\"alice liddell\"@example.org",
+                "\"alice@home\"@example.org"}) {
+            assertThat(SieveAddress.parse(quoted).getAddrSpec()).isEqualTo(quoted);
+        }
+    }
+
     private static void assertRejected(String address) {
         assertThatThrownBy(() -> new ConfigurationManager().build().parse(script(redirect(address))))
             .as(address)
